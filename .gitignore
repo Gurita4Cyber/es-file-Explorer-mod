@@ -1,4 +1,10 @@
-src4439/
+src*/
+4.4.3.9/src*/
+4.5.4.1/src*/
 mod_unsigned.apk
 mod_swap*.apk
+coexist.apk
+coexist_aligned.apk
 *.idsig
+__pycache__/
+*.pyc

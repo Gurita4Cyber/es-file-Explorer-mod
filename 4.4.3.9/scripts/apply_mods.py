@@ -69,7 +69,7 @@ def main(root):
                      ("smali/es/po4.smali", ".method public t()Z"),
                      ("smali_classes5/com/estrongs/android/pop/app/account/model/AccountInfo.smali",
                       ".method public getIsVip()Z")]:
-        replace_method(p(rel), sig, TRUE_METHOD.format(sig=sig[8:]))
+        replace_method(p(rel), sig, TRUE_METHOD.format(sig=sig[15:]))
 
     def ad_list_method(method_name):
         return (".method public static %s(Lcom/estrongs/android/pop/app/ad/cn/AdType;)"

@@ -1,60 +1,50 @@
-# ES File Explorer 4.4.3.9 — Premium / No-Ads / GDrive-fix mod
+# ES File Explorer mods
 
-Mod of `com.estrongs.android.pop` 4.4.3.9 (versionCode 10355, apkmirror base).
-Rebuilt smali (dex-swap into the original APK, resources/manifest untouched) and re-signed.
+Kumpulan mod APK ES File Explorer (semua bisa di-build ulang dari source/patch di repo ini).
 
-## Hasil / Result
+| Versi | Folder | Status |
+|---|---|---|
+| 4.4.3.9 (versionCode 10355) | [`4.4.3.9/`](4.4.3.9/) | Premium + No-Ads + Google Drive/Google sign-in fix |
+| 4.5.4.1 (versionCode 10595) | [`4.5.4.1/`](4.5.4.1/) | Premium + No-Ads (normal + coexist) |
 
-- `ES_File_Explorer_4.4.3.9_Premium_NoAds.apk` — APK siap install (tidak di repo ini bila > batas GitHub; ada di folder Download HP).
-- Premium terbuka, iklan mati, login Google Drive jalan.
+## Struktur tiap folder
 
-## Perubahan / Patches
-
-Premium:
-- `es/vl4.smali` — `E2()`, `G2()` (flag premium) dan `n2()` (flag `wx_pay_forever`) dipaksa `true`
-- `es/po4.smali` — `t()` (getter premium, dipakai 40+ tempat) dipaksa `true`
-- `AccountInfo.getIsVip()` dipaksa `true`
-
-Iklan:
-- `es/uz.smali` — `a(AdType)` dan `b(AdType)` (daftar channel iklan) mengembalikan `ArrayList` kosong,
-  jadi semua jalur iklan langsung jawab "no priority" tanpa request ke SDK.
-
-Google Drive / login Google:
-1. `es/v62.smali` — `o(Activity,int)` langsung panggil `q(Activity)` → pakai WebView OAuth
-   `CreateOAuthNetDisk` (nettype `gdrive`), bukan Google Sign-In Play Services
-   (yang gagal `DEVELOPER_ERROR` karena APK di-re-sign dan client OAuth ES sudah dinonaktifkan
-   Google dengan `Error 401: disabled_client`).
-2. `GoogleAccountHelper.o(...)` — selalu ambil jalur web `GoogleWebSignIn`.
-3. Client OAuth ES diganti ke client publik GNOME Online Accounts
-   (`44438659992-7kgjeitenc16ssihbtdjbgguch7ju55s.apps.googleusercontent.com`,
-   secret `-gMLuQyDiI0XrQS_vx_mhuYF`) di `es/kz1.smali`, `GoogleWebSignIn`, `GoogleAccountHelper`.
-4. `redirect_uri` diubah ke `http://localhost/oauth2callback`
-   (interception pakai `startsWith("http://localhost")` jadi tetap cocok).
-5. Scope `https://www.googleapis.com/auth/drive.metadata` dihapus — tidak diizinkan
-   untuk client GNOME (memicu 401 disabled_client).
-
-Detail teknis lengkap ada di `scripts/apply_mods.py` (semua edit ada di situ).
-
-## Build ulang / Rebuild
-
-Butuh Termux dengan: `openjdk-21 apktool aapt2 apksigner zipalign zip`.
-
-```bash
-# taruh di folder ini:
-#   es4439.apk   (APK asli apkmirror)
-#   mod.jks      (keystore, alias mod, storepass android)
-bash scripts/build.sh
+```
+<versi>/
+  README.md              ringkasan patch & cara build
+  es*.apk                APK asli (base apkmirror) untuk dex-swap
+  mod.jks                keystore (alias: mod, storepass: android)
+  scripts/
+    apply_mods.py        semua edit smali (patch sebenarnya ada di sini)
+    fix_res_dollar.py    perbaikan nama resource '$' yang ditolak aapt2
+    build.sh             decode -> patch -> apktool b -> dex-swap -> align -> sign
+    coexist.py           (4.5.4.1) rename package+authority untuk build berdampingan
+  ES_File_Explorer_*.apk hasil build yang sudah ditandatangani
 ```
 
-Langkah: decode → `scripts/apply_mods.py` → `scripts/fix_res_dollar.py` →
-`apktool b` → dex-swap `classes.dex` + `classes5.dex` ke APK asli →
-zipalign → apksigner (v1+v2+v3).
+## Build ulang
 
-## Catatan / Notes
+Butuh Termux dengan `openjdk-21 apktool aapt2 apksigner zipalign zip`:
 
-- Halaman izin Google akan menyebut "GNOME" sebagai nama aplikasi (memakai client OAuth GNOME).
-- Kalau client GNOME suatu saat dinonaktifkan Google, daftarkan OAuth client sendiri
-  (Desktop app, redirect `http://localhost:<port>`) lalu ganti `NEW_ID`/`NEW_SEC` di
-  `scripts/apply_mods.py` (dan `NEW_RED`/`NEW_SCOPE` menyesuaikan).
-- File `mod.jks` disertakan supaya build ulang tanda tangan sama (update APK tanpa uninstall);
-  storepass `android`, alias `mod`.
+```bash
+cd 4.4.3.9 && bash scripts/build.sh     # -> ES_File_Explorer_4.4.3.9_Premium_NoAds.apk
+cd 4.5.4.1 && bash scripts/build.sh     # -> ..._Premium_NoAds.apk + ..._Coexist.apk
+```
+
+Semua patch ada di script Python (tanpa perlu edit manual) — `apply_mods.py` membaca hasil
+`apktool d` lalu mengganti method/string smali yang relevan.
+
+## Ringkasan teknis
+
+- **Premium**: getter `isVip` / flag pref premium dipaksa `true`.
+- **Iklan**: method daftar channel iklan (`uz.a/b` di 4.4.3.9, `c40.a/b` di 4.5.4.1) mengembalikan
+  `ArrayList` kosong → semua jalur iklan mediated jawab "no priority" tanpa request SDK.
+- **Google Drive (4.4.3.9)**: login dipaksa lewat WebView OAuth `CreateOAuthNetDisk`
+  (bukan Google Sign-In Play Services yang gagal `DEVELOPER_ERROR` setelah re-sign),
+  lalu client OAuth ES yang dinonaktifkan Google (`401 disabled_client`) diganti ke
+  client publik GNOME Online Accounts + `redirect_uri=http://localhost/oauth2callback`
+  dan scope `drive.metadata` dihapus.
+- **Coexist (4.5.4.1)**: package jadi `com.estrongs.android.p0p`, provider authority jadi
+  `com.estrongs.fmod1` supaya bisa terpasang berdampingan dengan ES asli.
+
+Keystore `mod.jks` disertakan agar tanda tangan build sama (update APK tanpa uninstall).

@@ -1,42 +1,36 @@
 #!/usr/bin/env bash
-# Rebuild the modded ES File Explorer 4.4.3.9 APK on Termux.
+# Rebuild the modded ES File Explorer 4.5.4.1 APKs (normal + coexist) on Termux.
 #
-# Inputs (put in this folder or edit paths below):
-#   es4439.apk          - original apkmirror APK (base for dex-swap)
-#   mod.jks             - signing keystore (alias: mod, storepass: android)
+# Inputs in this folder:
+#   es.apk     - original 4.5.4.1 APK (apkmirror base)
+#   mod.jks    - signing keystore (alias: mod, storepass: android)
 #
 # Requires Termux packages: openjdk-21 apktool aapt2 apksigner zipalign zip
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
-ORIG=es4439.apk
+ORIG=es.apk
 KEYSTORE=mod.jks
 KS_PASS=android
 KS_ALIAS=mod
-WORK=src4439
-OUT=ES_File_Explorer_4.4.3.9_Premium_NoAds.apk
+WORK=src
+OUT=ES_File_Explorer_4.5.4.1_Premium_NoAds.apk
+OUT_COEXIST=ES_File_Explorer_4.5.4.1_Premium_NoAds_Coexist.apk
 
 [ -f "$ORIG" ] || { echo "missing $ORIG"; exit 1; }
 [ -f "$KEYSTORE" ] || { echo "missing $KEYSTORE"; exit 1; }
 
-# 1) decode
 rm -rf "$WORK"
 apktool d -f -q "$ORIG" -o "$WORK"
-
-# 2) apply smali mods
 python3 scripts/apply_mods.py "$WORK"
-
-# 3) fix aapt2-invalid resource names that start with '$'
 python3 scripts/fix_res_dollar.py "$WORK"
-
-# 4) build
 apktool b "$WORK" -o mod_unsigned.apk
 
-# 5) dex-swap: replace only the changed dex files in the original APK
+# dex-swap only the changed dex (classes4.dex) into the original APK
 python3 - <<'PY'
 import zipfile
-orig, mod, out = "es4439.apk", "mod_unsigned.apk", "mod_swap.apk"
-changed = {"classes.dex", "classes5.dex"}
+orig, mod, out = "es.apk", "mod_unsigned.apk", "mod_swap.apk"
+changed = {"classes4.dex"}
 with zipfile.ZipFile(orig) as zo, zipfile.ZipFile(mod) as zm, zipfile.ZipFile(out, "w") as zw:
     for info in zo.infolist():
         data = zm.read(info.filename) if info.filename in changed else zo.read(info.filename)
@@ -47,10 +41,17 @@ with zipfile.ZipFile(orig) as zo, zipfile.ZipFile(mod) as zm, zipfile.ZipFile(ou
 print("dex swap done ->", out)
 PY
 
-# 6) align + sign
 zipalign -f -p 4 mod_swap.apk mod_swap_aligned.apk
 apksigner sign --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" --ks-key-alias "$KS_ALIAS" \
     --out "$OUT" mod_swap_aligned.apk
-apksigner verify "$OUT"
+
+# coexist variant: rename package + provider authority, then re-sign
+python3 scripts/coexist.py "$OUT" coexist.apk
+zipalign -f -p 4 coexist.apk coexist_aligned.apk
+apksigner sign --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" --ks-key-alias "$KS_ALIAS" \
+    --out "$OUT_COEXIST" coexist_aligned.apk
+
+apksigner verify "$OUT" "$OUT_COEXIST"
 zipalign -c 4 "$OUT"
-echo "built $OUT"
+zipalign -c 4 "$OUT_COEXIST"
+echo "built $OUT and $OUT_COEXIST"
