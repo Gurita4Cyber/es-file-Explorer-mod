@@ -2,6 +2,9 @@
 
 Kumpulan mod APK ES File Explorer (semua bisa di-build ulang dari source/patch di repo ini).
 
+> **Untuk AI / kontributor baru:** baca [`AGENTS.md`](AGENTS.md) — berisi konteks lengkap
+> (tooling, semua patch smali, cara build ulang, verifikasi, dan troubleshooting).
+
 | Versi | Folder | Status |
 |---|---|---|
 | 4.4.3.9 (versionCode 10355) | [`4.4.3.9/`](4.4.3.9/) | Premium + No-Ads + Google Drive/Google sign-in fix |
